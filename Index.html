@@ -1,0 +1,1897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>InRide - Pan India Ride Sharing, Delivery & E-Commerce (Public Service Agency)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Leaflet CSS for Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    
+    <!-- PWA Manifest Link -->
+    <link id="pwaManifest" rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#f59e0b">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="InRide">
+    <meta name="mobile-web-app-capable" content="yes">
+
+    <style>
+        #systemShutdownOverlay, #closedModal, .maintenance-overlay, .closed-popup {
+            display: none !important;
+        }
+
+        .card-shadow { box-shadow: 0 6px 25px -2px rgba(0, 0, 0, 0.15); }
+        #map, #storeMap { height: 180px; width: 100%; border-radius: 1rem; z-index: 10; position: relative; }
+        
+        body {
+            transition: background 1s ease, color 1s ease;
+            color: #0f172a;
+        }
+
+        html, body {
+            width: 100%;
+            max-width: 100vw;
+            overflow-x: hidden;
+            margin: 0;
+            padding: 0;
+            -webkit-text-size-adjust: 100%;
+        }
+
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #f59e0b;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased min-h-screen pb-6 flex flex-col items-center bg-slate-900">
+
+    <!-- Splash Screen -->
+    <div id="splashScreen" class="fixed inset-0 z-50 bg-gradient-to-br from-amber-400 via-yellow-300 to-orange-500 flex flex-col items-center justify-center text-slate-950 transition-all duration-700">
+        <div class="relative w-28 h-28 mb-4 p-1 bg-white rounded-full shadow-2xl animate-bounce cursor-pointer border-4 border-slate-900" onclick="handleLogoClick()">
+            <img id="splashLogoImg" src="https://i.ibb.co.com/6X29wZ7z/37865-6.png" alt="InRide Logo" class="w-full h-full object-cover rounded-full global-logo">
+        </div>
+        <h1 class="text-3xl font-black tracking-wider text-slate-950 cursor-pointer" onclick="handleLogoClick()">InRide</h1>
+        <p class="text-xs font-black bg-slate-900 text-amber-300 px-4 py-1.5 rounded-full mt-2 text-center shadow-md">Public Service Agency (Pan India Service)</p>
+        <p class="text-xs text-slate-950 mt-1 font-black">Developed by: Jayanta Kirtaniya (West Bengal, Kolkata)</p>
+    </div>
+
+    <!-- Main Container rigidly bounded to Mobile Width -->
+    <div id="appContainer" class="w-full max-w-md min-h-screen flex flex-col relative pb-4 hidden shadow-2xl bg-white text-slate-900 border-x border-amber-300">
+        
+        <!-- Header -->
+        <header class="bg-white/95 backdrop-blur px-3 py-2.5 sticky top-0 z-30 flex justify-between items-center border-b-2 border-amber-400 shadow-md">
+            <div class="flex items-center space-x-2 cursor-pointer" onclick="handleLogoClick()">
+                <img id="headerLogoImg" src="https://i.ibb.co.com/6X29wZ7z/37865-6.png" alt="Logo" class="w-9 h-9 rounded-full object-cover border-2 border-amber-500 shadow-sm global-logo">
+                <div>
+                    <h2 class="font-black text-sm text-slate-900 tracking-tight leading-none">InRide</h2>
+                    <p class="text-[9px] text-amber-700 font-extrabold mt-0.5">Public Service Agency • Jayanta</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center space-x-1.5 bg-amber-100 p-1 rounded-full border border-amber-400 text-xs font-bold" id="roleSwitchContainer">
+                <button onclick="switchTab('customer');" id="tabCustomer" class="px-3 py-1 rounded-full bg-amber-500 text-slate-950 shadow-sm transition">Customer</button>
+                <button onclick="switchTab('driver');" id="tabDriver" class="px-3 py-1 rounded-full text-slate-800 transition">Partner</button>
+            </div>
+        </header>
+
+        <!-- Marquee Notification Bar -->
+        <div class="bg-amber-400 text-slate-950 text-xs font-black py-1 overflow-hidden whitespace-nowrap border-b border-amber-500 shadow-inner">
+            <marquee scrollamount="5">InRide - Public Service Agency (West Bengal, Kolkata)! Rides & E-Commerce Delivery across India with zero commission! Developer: Jayanta Kirtaniya.</marquee>
+        </div>
+
+        <!-- Main Content -->
+        <main class="flex-1 flex flex-col space-y-2.5 p-2.5">
+            
+            <!-- CUSTOMER VIEW -->
+            <div id="customerView" class="space-y-2.5">
+                <!-- Slider Banner -->
+                <div class="relative w-full h-24 rounded-2xl overflow-hidden card-shadow bg-white text-slate-900 flex items-center border-2 border-amber-400">
+                    <div id="sliderBannerContainer" class="w-full h-full flex transition-all duration-500">
+                        <div class="min-w-full h-full flex flex-col justify-center p-3 bg-gradient-to-r from-amber-400 to-yellow-300">
+                            <span class="bg-slate-950 text-[9px] px-2 py-0.5 rounded-full font-bold w-max text-amber-300">Zero Commission Policy</span>
+                            <h3 class="font-black text-xs mt-1 text-slate-950">Book rides & order groceries/food anywhere in India!</h3>
+                            <p class="text-[11px] text-slate-900 font-medium">Safe travel & fast 30-min store deliveries.</p>
+                        </div>
+                        <div class="min-w-full h-full flex flex-col justify-center p-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white">
+                            <span class="bg-amber-400 text-[9px] px-2 py-0.5 rounded-full font-extrabold w-max text-slate-950">Public Service Agency</span>
+                            <h3 class="font-black text-xs mt-1 text-white">Developer: Jayanta Kirtaniya (Kolkata)</h3>
+                            <p class="text-[11px] text-amber-200 font-bold">Rides, E-Commerce Store & Emergency Services.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Customer Live Status Box -->
+                <div id="customerLiveStatusBox" class="hidden bg-white border-2 border-amber-500 p-3 rounded-2xl text-center space-y-2.5 card-shadow text-slate-900">
+                    <div id="customerStatusSpinner" class="w-8 h-8 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+                    <h4 id="customerStatusTitle" class="font-black text-xs text-amber-700">Searching for Driver...</h4>
+                    <p id="customerStatusDesc" class="text-[11px] text-slate-600">Please wait, your booking has been sent to nearby drivers.</p>
+                    
+                    <div id="customerAssignedDriverDetails" class="hidden bg-amber-50 p-2.5 rounded-xl border border-amber-400 text-left space-y-1.5">
+                        <div class="flex justify-between items-center border-b border-amber-200 pb-1">
+                            <div>
+                                <p class="text-[11px] font-black text-slate-900" id="cDriverName">Driver: --</p>
+                                <p class="text-[10px] text-amber-800 font-bold" id="cDriverVehicle">Vehicle: --</p>
+                            </div>
+                            <a id="cDriverCallBtn" href="#" class="bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-black flex items-center space-x-1 shadow animate-pulse">
+                                <i class="fa-solid fa-phone"></i> <span>Call Driver</span>
+                            </a>
+                        </div>
+                        <div class="bg-white p-2 rounded-lg text-center border border-amber-300">
+                            <span class="text-[9px] font-extrabold text-slate-500 uppercase">Your Secret Start OTP:</span>
+                            <h2 id="cRideOtpDisplay" class="text-lg font-black text-amber-600 tracking-widest">----</h2>
+                            <p class="text-[9px] text-slate-500">Share this OTP with driver when they arrive.</p>
+                        </div>
+                    </div>
+                    
+                    <a id="customerCancelBtn" href="https://wa.me/918343088730?text=Hello%20Support,%20I%20want%20to%20cancel%20my%20order." target="_blank" class="block w-full bg-red-100 text-red-700 border border-red-400 py-1.5 mt-1 rounded-xl text-[11px] font-bold shadow-sm">
+                        <i class="fa-brands fa-whatsapp mr-1 text-xs"></i> Cancel Order (Contact Support)
+                    </a>
+                </div>
+
+                <!-- Manual Pickup & Drop Selector Card with Target GPS Button -->
+                <div id="rideMapSection" class="relative w-full rounded-2xl overflow-hidden card-shadow border-2 border-amber-400 bg-white p-2 text-slate-900">
+                    <div class="bg-amber-400 text-slate-950 px-2.5 py-1.5 rounded-xl text-[11px] font-black mb-2 flex justify-between items-center shadow-sm">
+                        <span><i class="fa-solid fa-map-pin text-slate-950 mr-1"></i> Tap Map to Set Pickup / Drop</span>
+                        <div class="space-x-1 flex items-center">
+                            <button onclick="panToCurrentLocation()" class="bg-slate-950 text-amber-300 p-1.5 rounded-lg text-[10px] font-black shadow flex items-center space-x-1" title="Current GPS Location">
+                                <i class="fa-solid fa-crosshairs"></i> <span>GPS</span>
+                            </button>
+                            <span id="distanceBadge" class="bg-slate-950 text-amber-300 px-2 py-0.5 rounded font-black text-[10px]">0 km</span>
+                            <span id="fareBadge" class="bg-emerald-600 text-white px-2 py-0.5 rounded font-black text-[10px]">₹17</span>
+                        </div>
+                    </div>
+                    <div id="map"></div>
+                    <div class="grid grid-cols-2 gap-1.5 mt-2">
+                        <button onclick="setMapSelectionMode('pickup')" id="btnSelectPickup" class="bg-amber-500 text-slate-950 font-black py-1.5 rounded-xl text-[10px] shadow">Set Pickup Location</button>
+                        <button onclick="setMapSelectionMode('drop')" id="btnSelectDrop" class="bg-slate-900 text-amber-300 font-black py-1.5 rounded-xl text-[10px] shadow border border-amber-400">Set Drop Location</button>
+                    </div>
+                </div>
+
+                <div id="rideLocationInfoBox" class="bg-white backdrop-blur p-2.5 rounded-2xl card-shadow border border-amber-400 space-y-1.5 text-slate-900">
+                    <div class="flex items-center justify-between">
+                        <div class="flex flex-col space-y-0.5 text-[11px] font-bold text-slate-700">
+                            <span class="truncate text-blue-700" id="displayPickupLocation">Pickup: Current GPS Location</span>
+                            <span class="truncate text-red-700" id="displayDropLocation">Drop Location: Tap map to select</span>
+                        </div>
+                        <button onclick="playFareAudioExplanation()" class="bg-amber-400 text-slate-950 p-2 rounded-full shadow hover:bg-amber-300 transition font-bold" title="Audio Fee Explanation">
+                            <i class="fa-solid fa-microphone-lines text-xs"></i>
+                        </button>
+                    </div>
+                    <p class="text-[9px] text-amber-800 font-black" id="customerOfferNoteDisplay">* Includes Platform Fee & Admin Special Incentives if any.</p>
+                </div>
+
+                <!-- Tip Section -->
+                <div id="rideTipSection" class="bg-white border border-amber-400 p-2.5 rounded-2xl card-shadow space-y-1.5 text-slate-900">
+                    <h3 class="text-[11px] font-black uppercase tracking-wider text-amber-800 px-1"><i class="fa-solid fa-gift mr-1"></i> Add Tip for Driver (₹10 to ₹5000)</h3>
+                    <div class="flex items-center space-x-2">
+                        <input type="number" id="customerTipInput" min="0" max="5000" placeholder="Tip amount (e.g. 50)" class="w-full bg-amber-50 border border-amber-300 p-2 rounded-xl text-xs text-slate-900 outline-none font-bold">
+                        <button onclick="applyTipAmount()" class="bg-amber-500 text-slate-950 px-3 py-2 rounded-xl font-black text-[11px] shadow">Add Tip</button>
+                    </div>
+                    <p class="text-[9px] text-slate-600 font-semibold" id="appliedTipDisplay">Tip Added: ₹0</p>
+                </div>
+
+                <div class="space-y-1.5">
+                    <h3 class="text-[11px] font-black uppercase tracking-wider text-amber-900 px-1">Select Service Category (Rides & E-Commerce)</h3>
+                    <div id="categoryGrid" class="grid grid-cols-3 gap-2"></div>
+                </div>
+
+                <!-- E-COMMERCE STORE FRONT SECTION -->
+                <div id="ecommerceStoreSection" class="hidden bg-white border-2 border-amber-500 p-3 rounded-2xl card-shadow space-y-3">
+                    <div class="flex justify-between items-center border-b border-amber-200 pb-2">
+                        <div>
+                            <h3 class="font-black text-xs text-amber-900"><i class="fa-solid fa-store text-emerald-600 mr-1"></i> InRide 30-Min Mart & Food</h3>
+                            <p class="text-[9px] text-slate-600">Within 30 mins delivery • Delivery charge adjusted</p>
+                        </div>
+                        <button onclick="openCartModal()" class="relative bg-amber-500 text-slate-950 px-3 py-1.5 rounded-xl font-black text-xs shadow flex items-center space-x-1">
+                            <i class="fa-solid fa-cart-shopping"></i>
+                            <span>Cart</span>
+                            <span id="cartCountBadge" class="bg-red-600 text-white rounded-full px-1.5 text-[9px] absolute -top-1.5 -right-1.5">0</span>
+                        </button>
+                    </div>
+
+                    <!-- E-commerce Sub-categories Filter -->
+                    <div id="storeCategoryFilterContainer" class="flex space-x-1.5 overflow-x-auto pb-1">
+                        <button onclick="filterStoreCategory('All')" class="store-cat-btn bg-amber-500 text-slate-950 font-bold px-3 py-1 rounded-full text-[10px] shrink-0">All Items</button>
+                    </div>
+
+                    <!-- Products Grid -->
+                    <div id="storeProductsGrid" class="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto p-1">
+                        <p class="text-[10px] text-slate-500 col-span-2 text-center">Loading store products...</p>
+                    </div>
+                </div>
+
+                <!-- App Install & Share App Card -->
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="bg-white text-slate-900 p-2.5 rounded-2xl card-shadow flex items-center justify-between border border-amber-400">
+                        <div class="flex items-center space-x-1.5">
+                            <img src="https://i.ibb.co.com/6X29wZ7z/37865-6.png" alt="App Icon" class="w-6 h-6 rounded-lg object-cover border border-amber-400 global-logo">
+                            <div>
+                                <h4 class="font-black text-[10px] text-slate-900">Install App</h4>
+                                <p class="text-[8px] text-slate-500">Fast PWA</p>
+                            </div>
+                        </div>
+                        <button onclick="promptInstallApp();" class="bg-amber-400 text-slate-950 font-black text-[9px] px-2 py-1 rounded-lg shadow">
+                            Install
+                        </button>
+                    </div>
+
+                    <div class="bg-blue-900 text-white p-2.5 rounded-2xl card-shadow flex items-center justify-between border border-blue-600">
+                        <div class="flex items-center space-x-1">
+                            <i class="fa-solid fa-qrcode text-lg text-amber-300"></i>
+                            <div>
+                                <h4 class="font-black text-[10px] text-amber-200">Share App</h4>
+                                <p class="text-[8px] text-blue-200">QR & Link</p>
+                            </div>
+                        </div>
+                        <button onclick="openShareModal();" class="bg-amber-400 text-slate-950 font-black text-[9px] px-2 py-1 rounded-lg shadow">
+                            Share
+                        </button>
+                    </div>
+                </div>
+
+                <a href="https://wa.me/918343088730?text=Hello%20InRide%20Customer%20Support" target="_blank" class="block w-full bg-emerald-600 text-white py-2.5 rounded-2xl text-center text-xs font-black shadow-md hover:bg-emerald-700 transition">
+                    <i class="fa-brands fa-whatsapp text-sm mr-1"></i> Customer Support on WhatsApp
+                </a>
+
+                <button id="confirmRideBookingBtn" onclick="triggerBooking();" class="w-full bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-500 text-slate-950 font-black py-3 rounded-2xl shadow-lg text-xs tracking-wide flex items-center justify-center space-x-2 transition transform active:scale-98 border-2 border-amber-500">
+                    <span>CONFIRM BOOKING</span>
+                    <i class="fa-solid fa-check-circle"></i>
+                </button>
+            </div>
+
+            <!-- DRIVER / PARTNER VIEW -->
+            <div id="driverView" class="hidden space-y-2.5">
+                <div id="driverRegSection" class="bg-white backdrop-blur p-3.5 rounded-2xl card-shadow border-2 border-amber-400 space-y-2.5 text-slate-900">
+                    <div class="flex justify-between items-center">
+                        <h3 class="font-black text-xs text-amber-800"><i class="fa-solid fa-user-shield text-blue-600 mr-1"></i> Delivery Partner Registration</h3>
+                        <a href="https://wa.me/918343088730?text=Hello%20InRide%20Driver%20Support" target="_blank" class="bg-emerald-600 text-white text-[9px] px-2 py-0.5 rounded-lg font-bold flex items-center space-x-1 shadow">
+                            <i class="fa-brands fa-whatsapp"></i> <span>Support</span>
+                        </a>
+                    </div>
+                    <input type="text" id="driverNameInput" placeholder="Full Name" class="w-full bg-amber-50 border border-amber-300 p-2.5 rounded-xl text-xs text-slate-900 outline-none font-medium">
+                    <input type="tel" id="driverPhoneInput" placeholder="WhatsApp Phone Number" class="w-full bg-amber-50 border border-amber-300 p-2.5 rounded-xl text-xs text-slate-900 outline-none font-medium">
+                    <input type="text" id="driverVehicleNo" placeholder="Vehicle Number (e.g. WB 01AB 1234)" class="w-full bg-amber-50 border border-amber-300 p-2.5 rounded-xl text-xs text-slate-900 outline-none font-medium">
+                    <input type="text" id="driverReferralCodeInput" placeholder="Referral Code (Optional)" class="w-full bg-amber-50 border border-amber-300 p-2.5 rounded-xl text-xs text-slate-900 outline-none font-medium">
+                    <button onclick="registerDriver()" class="w-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black py-2.5 rounded-xl text-xs shadow-md">Submit Registration</button>
+                </div>
+
+                <div id="driverPendingBox" class="hidden bg-white border-2 border-amber-400 p-3.5 rounded-2xl text-center space-y-2.5 shadow-md text-slate-900">
+                    <i class="fa-solid fa-hourglass-half text-amber-500 text-3xl animate-spin"></i>
+                    <h4 class="font-black text-xs text-amber-800">Verification Pending!</h4>
+                    <p class="text-[11px] text-slate-600">Your details are sent to Admin. Contact WhatsApp to activate instantly.</p>
+                    <a id="driverWhatsappConnectBtn" href="https://wa.me/918343088730?text=Hello%20Admin,%20I%20have%20registered%20as%20a%20driver.%20Please%20approve%20my%20account." target="_blank" class="inline-block bg-emerald-600 text-white text-[11px] px-4 py-2 rounded-xl font-bold shadow-md">
+                        <i class="fa-brands fa-whatsapp mr-1 text-xs"></i> Chat / WhatsApp Admin for Approval
+                    </a>
+                </div>
+
+                <!-- Driver Blocked / Due Exceeded Box -->
+                <div id="driverBlockedBox" class="hidden bg-red-50 border-2 border-red-500 p-4 rounded-2xl text-center space-y-2.5 shadow-lg text-slate-900">
+                    <div class="flex justify-between items-center">
+                        <span class="bg-red-600 text-white px-2 py-0.5 rounded-full text-[9px] font-black uppercase">Account Blocked</span>
+                        <button onclick="playDriverWalletAudioExplanation()" class="bg-red-600 text-white px-2 py-1 rounded-full text-[10px] font-black flex items-center space-x-1 shadow hover:bg-red-700 transition" title="Payment Guide Audio">
+                            <i class="fa-solid fa-microphone-lines"></i> <span>Audio Guide</span>
+                        </button>
+                    </div>
+                    <i class="fa-solid fa-triangle-exclamation text-red-500 text-3xl animate-bounce"></i>
+                    <h4 class="font-black text-sm text-red-700">Wallet Balance Limit Exceeded!</h4>
+                    <p class="text-[11px] text-red-900">Your due wallet balance has crossed <span class="font-black">₹100</span>. Please clear your due via WhatsApp QR scanner.</p>
+                    <div class="bg-white p-2.5 rounded-xl border border-red-300 text-xs shadow-inner">
+                        <p class="text-slate-700">Current Wallet Due: <span id="blockedWalletAmount" class="font-black text-red-600 text-sm">₹0</span></p>
+                    </div>
+                    
+                    <div class="space-y-1.5">
+                        <a id="driverWalletClearWhatsapp" href="https://wa.me/918343088730?text=Hello%20Admin,%20my%20InRide%20driver%20wallet%20due%20has%20exceeded%20Rs%20100." target="_blank" class="block w-full bg-emerald-600 text-white py-2.5 rounded-xl font-black text-[11px] shadow-md">
+                            <i class="fa-brands fa-whatsapp mr-1 text-xs"></i> Get QR Scanner & Pay via WhatsApp
+                        </a>
+                    </div>
+                    <button onclick="logoutDriver()" class="text-[11px] text-slate-600 underline font-semibold mt-1">Log Out</button>
+                </div>
+
+                <!-- Driver Dashboard Box -->
+                <div id="driverDashboardBox" class="hidden space-y-2.5">
+                    <div class="bg-emerald-100 border-2 border-emerald-500 p-2.5 rounded-2xl text-emerald-900 text-[11px] font-bold flex justify-between items-center shadow">
+                        <div>
+                            <span><i class="fa-solid fa-circle-check text-emerald-700"></i> Partner ID Active (Zero Commission)</span>
+                            <p class="text-[9px] text-slate-700 mt-0.5">Ride Wallet Due: <span id="driverWalletDisplay" class="font-black text-red-600">₹0</span> / ₹100 max | E-Com Earnings: <span id="driverEcomWalletDisplay" class="font-black text-emerald-700">₹0</span></p>
+                        </div>
+                        <div class="flex items-center space-x-1.5">
+                            <button onclick="toggleDriverOnlineStatus()" id="driverOnlineToggleBtn" class="bg-emerald-600 text-white px-2.5 py-1 rounded-lg text-[10px] font-black shadow">Online (ON)</button>
+                            <button onclick="logoutDriver()" class="text-[9px] underline text-red-600 font-bold">Log Out</button>
+                        </div>
+                    </div>
+
+                    <!-- WhatsApp Group Joining Widget -->
+                    <div class="bg-emerald-700 text-white p-2.5 rounded-2xl card-shadow flex items-center justify-between border border-emerald-500">
+                        <div class="flex items-center space-x-2">
+                            <i class="fa-brands fa-whatsapp text-xl text-amber-300"></i>
+                            <div>
+                                <h4 class="font-black text-[10px] text-amber-200">Official Partner WhatsApp Group</h4>
+                                <p class="text-[8px] text-emerald-200">Join community & get updates</p>
+                            </div>
+                        </div>
+                        <a id="driverWhatsappGroupBtn" href="https://chat.whatsapp.com/ExamplyGroupLink" target="_blank" class="bg-amber-400 text-slate-950 font-black text-[9px] px-2.5 py-1.5 rounded-lg shadow">
+                            Join Group
+                        </a>
+                    </div>
+
+                    <!-- Partner Daily Stats, Counters & Incentive Tracker -->
+                    <div class="bg-white border-2 border-amber-400 p-3 rounded-2xl card-shadow space-y-2 text-xs text-slate-900">
+                        <div class="flex justify-between items-center border-b border-amber-200 pb-1.5">
+                            <h4 class="font-black text-amber-800"><i class="fa-solid fa-chart-line mr-1"></i> Today's Performance & Incentives</h4>
+                            <span class="bg-amber-400 text-slate-950 px-2 py-0.5 rounded text-[9px] font-black" id="driverMyReferralCodeDisplay">Ref: ----</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1.5 text-center">
+                            <div class="bg-amber-50 p-2 rounded-xl border border-amber-300">
+                                <span class="text-[9px] text-slate-500 font-bold">Orders Done</span>
+                                <h3 id="driverOrdersCountDisplay" class="text-base font-black text-amber-700">0</h3>
+                            </div>
+                            <div class="bg-amber-50 p-2 rounded-xl border border-amber-300">
+                                <span class="text-[9px] text-slate-500 font-bold">12h Earnings</span>
+                                <h3 id="driverEarningsDisplay" class="text-base font-black text-emerald-700">₹0</h3>
+                            </div>
+                            <div class="bg-amber-50 p-2 rounded-xl border border-amber-300">
+                                <span class="text-[9px] text-slate-500 font-bold">Incentive Won</span>
+                                <h3 id="driverIncentiveWonDisplay" class="text-base font-black text-purple-700">₹0</h3>
+                            </div>
+                        </div>
+                        <div class="bg-gradient-to-r from-amber-100 to-yellow-100 p-2 rounded-xl border border-amber-400 text-[10px] flex justify-between items-center">
+                            <div>
+                                <p class="font-black text-slate-900" id="driverTargetNoticeText">Daily Target: Complete 5 orders to unlock ₹50 bonus!</p>
+                                <p class="text-[9px] text-slate-600">Referral Bonus: Refer friends, get ₹50 after their 10 rides.</p>
+                            </div>
+                            <button onclick="sharePartnerReferral()" class="bg-slate-950 text-amber-300 px-2.5 py-1.5 rounded-lg font-black shadow text-[9px]">Share Ref</button>
+                        </div>
+                    </div>
+
+                    <div class="bg-white backdrop-blur p-3.5 rounded-2xl card-shadow border border-amber-400 space-y-2.5 text-slate-900">
+                        <div id="driverSearchingAnimation" class="py-3 text-center space-y-1.5">
+                            <div class="w-8 h-8 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+                            <h4 class="font-bold text-xs text-slate-600">Waiting for new bookings & e-commerce orders... Play Snake below to pass time!</h4>
+                        </div>
+                        <div id="driverIncomingRides" class="space-y-2.5 text-xs"></div>
+                    </div>
+
+                    <!-- Partner Mini Snake Game Section -->
+                    <div class="bg-slate-900 text-amber-300 p-3 rounded-2xl card-shadow border-2 border-amber-400 space-y-2 text-center">
+                        <div class="flex justify-between items-center text-[11px] font-black border-b border-amber-500/40 pb-1">
+                            <span>🎮 Partner Arcade Snake</span>
+                            <span>Score: <span id="snakeScore" class="text-white">0</span> / 150 Target</span>
+                        </div>
+                        <div class="relative w-full bg-slate-950 rounded-xl overflow-hidden border border-amber-400 flex justify-center items-center" style="height: 140px;">
+                            <canvas id="snakeCanvas" width="280" height="130" class="bg-black rounded-lg"></canvas>
+                            <div id="snakeOverlay" class="absolute inset-0 bg-slate-950/80 flex flex-col items-center justify-center p-2">
+                                <p class="text-[10px] text-amber-300 font-bold mb-1">Eat points, avoid walls! Reach 150 to win!</p>
+                                <button onclick="startSnakeGame()" class="bg-amber-400 text-slate-950 font-black text-[10px] px-3 py-1.5 rounded-lg shadow">Start Game</button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1 pt-1 max-w-[180px] mx-auto">
+                            <div></div>
+                            <button onclick="changeSnakeDir('UP')" class="bg-amber-500 text-slate-950 font-black py-1 rounded shadow text-xs">⬆️</button>
+                            <div></div>
+                            <button onclick="changeSnakeDir('LEFT')" class="bg-amber-500 text-slate-950 font-black py-1 rounded shadow text-xs">⬅️</button>
+                            <button onclick="changeSnakeDir('DOWN')" class="bg-amber-500 text-slate-950 font-black py-1 rounded shadow text-xs">⬇️</button>
+                            <button onclick="changeSnakeDir('RIGHT')" class="bg-amber-500 text-slate-950 font-black py-1 rounded shadow text-xs">➡️</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CART MODAL -->
+            <div id="cartModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 hidden">
+                <div class="bg-white w-full max-w-sm rounded-3xl p-4 space-y-3 card-shadow border-2 border-amber-400 text-slate-900 max-h-[90vh] overflow-y-auto">
+                    <div class="flex justify-between items-center border-b border-amber-200 pb-2">
+                        <h3 class="font-black text-xs text-amber-900"><i class="fa-solid fa-cart-shopping text-amber-600 mr-1"></i> Your Mart / E-Commerce Cart</h3>
+                        <button onclick="closeCartModal()" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
+                    </div>
+                    
+                    <div id="cartItemsList" class="space-y-2 max-h-48 overflow-y-auto">
+                        <p class="text-xs text-slate-500 text-center">Cart is empty.</p>
+                    </div>
+
+                    <div class="bg-amber-50 p-3 rounded-2xl border border-amber-300 space-y-1 text-xs">
+                        <div class="flex justify-between"><span class="text-slate-600">Items Total:</span> <span class="font-bold" id="cartSubtotalDisplay">₹0</span></div>
+                        <div class="flex justify-between"><span class="text-slate-600">Delivery Fee (Auto Adjusted):</span> <span class="font-bold text-emerald-700" id="cartDeliveryFeeDisplay">₹20</span></div>
+                        <div class="flex justify-between border-t border-amber-200 pt-1 font-black text-sm text-amber-900"><span>Grand Total:</span> <span id="cartGrandTotalDisplay">₹20</span></div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <input type="text" id="cartCustomerName" placeholder="Your Full Name" class="w-full bg-amber-50 border border-amber-300 p-2.5 rounded-xl text-xs text-slate-900 outline-none font-medium">
+                        <input type="tel" id="cartCustomerPhone" placeholder="Mobile / WhatsApp Number" class="w-full bg-amber-50 border border-amber-300 p-2.5 rounded-xl text-xs text-slate-900 outline-none font-medium">
+                        <input type="text" id="cartCustomerAddress" placeholder="Delivery Address / Landmark" class="w-full bg-amber-50 border border-amber-300 p-2.5 rounded-xl text-xs text-slate-900 outline-none font-medium">
+                        <button onclick="confirmEcommerceOrder()" class="w-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black py-2.5 rounded-xl text-xs shadow-md">Place E-Commerce Order</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SHARE APP MODAL WITH QR CODE -->
+            <div id="shareAppModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 hidden">
+                <div class="bg-white w-full max-w-sm rounded-3xl p-4 space-y-3 card-shadow border-2 border-amber-400 text-center text-slate-900">
+                    <div class="flex justify-between items-center border-b border-amber-200 pb-2">
+                        <h3 class="font-black text-xs text-amber-800"><i class="fa-solid fa-qrcode text-amber-600 mr-1"></i> Share InRide App</h3>
+                        <button onclick="closeShareModal()" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
+                    </div>
+                    <p class="text-[11px] text-slate-600">Scan this QR Code with any mobile camera or Google lens to open website instantly!</p>
+                    
+                    <div class="bg-amber-50 p-3 rounded-2xl border-2 border-amber-400 inline-block shadow-inner mx-auto">
+                        <img id="qrCodeImg" src="" alt="QR Code" class="w-40 h-40 mx-auto rounded-xl">
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <button onclick="copyAppShareLink()" class="w-full bg-blue-700 text-white font-bold py-2 rounded-xl text-[11px] shadow flex items-center justify-center space-x-1.5">
+                            <i class="fa-solid fa-copy"></i> <span>Copy App Link</span>
+                        </button>
+                        <a id="whatsappShareBtn" href="#" target="_blank" class="block w-full bg-emerald-600 text-white font-bold py-2 rounded-xl text-[11px] shadow">
+                            <i class="fa-brands fa-whatsapp mr-1 text-xs"></i> Share via WhatsApp
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CUSTOMER BOOKING MODAL -->
+            <div id="customerLoginModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-3 hidden">
+                <div class="bg-white w-full max-w-sm rounded-2xl p-4 space-y-2.5 card-shadow border-2 border-amber-400 text-slate-900">
+                    <div class="flex justify-between items-center border-b border-amber-200 pb-2">
+                        <h3 class="font-black text-xs text-amber-800"><i class="fa-solid fa-receipt text-orange-600 mr-1"></i> Ride Confirmation</h3>
+                        <button onclick="closeCustomerLogin()" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
+                    </div>
+                    <div class="bg-amber-50 p-2.5 rounded-xl text-[11px] space-y-1 border border-amber-300">
+                        <p>Ride Type: <span id="modalRideName" class="font-bold text-amber-800">Toto</span></p>
+                        <p>Distance: <span id="modalDistance" class="font-bold">0 km</span></p>
+                        <p>Tip Amount: <span id="modalTipDisplay" class="font-bold text-emerald-700">₹0</span></p>
+                        <p class="text-[9px] text-slate-500" id="modalOfferAppliedText">Includes Platform Fee & Admin Incentives</p>
+                        <p class="text-xs font-black text-amber-700 pt-0.5">Total Fare: ₹<span id="modalTotalFare">0</span></p>
+                    </div>
+                    <input type="text" id="customerName" placeholder="Your Full Name" class="w-full bg-amber-50 border border-amber-300 p-2.5 rounded-xl text-xs text-slate-900 outline-none font-medium">
+                    <input type="tel" id="customerPhone" placeholder="Mobile Number" class="w-full bg-amber-50 border border-amber-300 p-2.5 rounded-xl text-xs text-slate-900 outline-none font-medium">
+                    <button onclick="confirmAndBookRide()" class="w-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black py-2.5 rounded-xl text-xs shadow-md">Book & Search Driver</button>
+                </div>
+            </div>
+
+            <!-- SUCCESS MODAL -->
+            <div id="successModal" class="fixed inset-0 bg-slate-950/90 z-50 flex items-center justify-center p-3 hidden">
+                <div class="bg-white w-full max-w-sm rounded-3xl p-5 text-center space-y-3 card-shadow border-4 border-emerald-500 text-slate-900">
+                    <div class="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto text-emerald-600 text-3xl animate-bounce">
+                        <i class="fa-solid fa-trophy"></i>
+                    </div>
+                    <h3 class="text-xl font-black text-amber-700">Congratulations!</h3>
+                    <p class="text-[11px] text-slate-600">Order/Ride completed successfully. Commission added to partner wallet.</p>
+                    <div class="bg-amber-50 p-3 rounded-2xl border border-emerald-400">
+                        <span class="text-[10px] text-slate-500 uppercase font-bold">Total Amount Collected</span>
+                        <h2 id="successFareDisplay" class="text-2xl font-black text-emerald-700 mt-0.5">₹0</h2>
+                    </div>
+                    <button onclick="closeSuccessModal()" class="w-full bg-emerald-600 text-white font-black py-2.5 rounded-xl text-[11px] shadow-lg">Back to Dashboard</button>
+                </div>
+            </div>
+
+            <!-- ADMIN PANEL MODAL -->
+            <div id="adminPanelModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-3 hidden">
+                <div class="bg-white w-full max-w-md rounded-2xl p-4 space-y-2.5 card-shadow border-2 border-amber-400 max-h-[90vh] overflow-y-auto text-slate-900">
+                    <div class="flex justify-between items-center border-b border-amber-200 pb-2">
+                        <h3 class="font-bold text-xs text-amber-800"><i class="fa-solid fa-lock text-orange-600 mr-1"></i> Admin Panel (Incentives, Rates & E-Commerce)</h3>
+                        <button onclick="closeAdmin()" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
+                    </div>
+                    
+                    <div id="adminLoginSection" class="space-y-2.5">
+                        <input type="password" id="adminPassInput" placeholder="Enter Admin Password" class="w-full bg-amber-50 border border-amber-300 p-2.5 rounded-xl text-xs text-slate-900 outline-none">
+                        <button onclick="verifyAdmin()" class="w-full bg-amber-400 text-slate-950 font-black py-2 rounded-xl text-xs">Unlock Panel</button>
+                    </div>
+
+                    <div id="adminDashboardSection" class="hidden space-y-3 text-xs">
+                        <p class="font-bold text-emerald-700 bg-emerald-100 p-2 rounded-lg text-center border border-emerald-400">Firebase Connected</p>
+                        
+                        <!-- Store / Warehouse Pickup Location Setup for E-Commerce -->
+                        <div class="bg-amber-50 p-2.5 rounded-xl space-y-2 border border-amber-300">
+                            <h4 class="font-bold text-slate-900 uppercase text-[11px]">E-Commerce Store / Warehouse Pickup Location Setup</h4>
+                            <p class="text-[9px] text-slate-600">Select store location on map below. This location will be used as pickup for all e-commerce orders.</p>
+                            <div id="storeMap"></div>
+                            <button onclick="saveStoreLocation()" class="w-full bg-emerald-600 text-white py-1.5 rounded-lg font-bold text-[11px]">Save Store Location</button>
+                        </div>
+
+                        <!-- E-Commerce Categories Management -->
+                        <div class="bg-amber-50 p-2.5 rounded-xl space-y-2 border border-amber-300">
+                            <h4 class="font-bold text-slate-900 uppercase text-[11px]">E-Commerce Categories Management</h4>
+                            <div class="space-y-1.5">
+                                <input type="text" id="adminNewCatName" placeholder="New Category Name (e.g. Groceries)" class="w-full bg-white border border-amber-300 p-1.5 rounded-lg text-xs font-bold text-slate-900">
+                                <div>
+                                    <label class="text-[9px] text-slate-600 font-bold">Category Image (Auto KB Compressor):</label>
+                                    <input type="file" id="adminNewCatImgFile" accept="image/*" class="w-full bg-white border border-amber-300 p-1 rounded text-[10px]">
+                                </div>
+                                <button onclick="addNewStoreCategory()" class="w-full bg-amber-500 text-slate-950 py-1.5 rounded-lg font-black text-[11px]">Add Store Category</button>
+                            </div>
+                            <div id="adminStoreCategoriesList" class="space-y-1 max-h-28 overflow-y-auto"></div>
+                        </div>
+
+                        <!-- E-Commerce Products Management -->
+                        <div class="bg-amber-50 p-2.5 rounded-xl space-y-2 border border-amber-300">
+                            <h4 class="font-bold text-slate-900 uppercase text-[11px]">Add / Manage E-Commerce Products</h4>
+                            <div class="space-y-1.5">
+                                <select id="adminProdCategorySelect" class="w-full bg-white border border-amber-300 p-1.5 rounded-lg text-xs font-bold text-slate-900"></select>
+                                <input type="text" id="adminProdName" placeholder="Product Name (e.g. Fresh Milk 1L)" class="w-full bg-white border border-amber-300 p-1.5 rounded-lg text-xs font-bold text-slate-900">
+                                <input type="number" id="adminProdPrice" placeholder="Price (₹)" class="w-full bg-white border border-amber-300 p-1.5 rounded-lg text-xs font-bold text-slate-900">
+                                <input type="text" id="adminProdWeight" placeholder="Weight / Unit (e.g. 1 Packet)" class="w-full bg-white border border-amber-300 p-1.5 rounded-lg text-xs font-bold text-slate-900">
+                                <div>
+                                    <label class="text-[9px] text-slate-600 font-bold">Product Image (Auto KB Compressor):</label>
+                                    <input type="file" id="adminProdImgFile" accept="image/*" class="w-full bg-white border border-amber-300 p-1 rounded text-[10px]">
+                                </div>
+                                <button onclick="addNewStoreProduct()" class="w-full bg-indigo-600 text-white py-1.5 rounded-lg font-bold text-[11px]">Add Product to Store</button>
+                            </div>
+                            <div id="adminStoreProductsList" class="space-y-1 max-h-32 overflow-y-auto"></div>
+                        </div>
+
+                        <!-- WhatsApp Group Link Settings -->
+                        <div class="bg-amber-50 p-2.5 rounded-xl space-y-1.5 border border-amber-300">
+                            <h4 class="font-bold text-slate-900 uppercase text-[11px]">Partner WhatsApp Group Link Setup</h4>
+                            <input type="text" id="adminWhatsappGroupInput" placeholder="Paste WhatsApp Group Invite Link" class="w-full bg-white border border-amber-300 p-1.5 rounded-lg text-xs font-bold text-slate-900">
+                            <button onclick="saveAdminWhatsappGroupLink()" class="w-full bg-emerald-600 text-white py-1.5 rounded-lg font-bold text-[11px]">Save WhatsApp Group Link</button>
+                        </div>
+
+                        <div class="bg-amber-50 p-2.5 rounded-xl space-y-1.5 border border-amber-300 text-center">
+                            <h4 class="font-bold text-slate-900 uppercase text-[11px]">Direct Logo Photo Upload</h4>
+                            <div class="my-1.5">
+                                <img id="adminLogoPreview" src="https://i.ibb.co.com/6X29wZ7z/37865-6.png" class="w-14 h-14 rounded-full mx-auto object-cover border-2 border-amber-500">
+                            </div>
+                            <input type="file" id="adminLogoFileInput" accept="image/*" onchange="handleAdminLogoUpload(event)" class="w-full bg-white border border-amber-300 p-1.5 rounded-lg text-[10px] text-slate-900 outline-none">
+                        </div>
+
+                        <!-- Admin Incentive & Target Settings -->
+                        <div class="bg-amber-50/70 p-2.5 rounded-xl space-y-1.5 border border-amber-300">
+                            <h4 class="font-bold text-slate-900 uppercase text-[11px]">Daily Incentive & Customer Offer Setup</h4>
+                            <div class="space-y-1">
+                                <label class="text-[10px] font-bold text-slate-700">Target Orders Count (e.g., 5 orders):</label>
+                                <input type="number" id="adminTargetCountInput" value="5" class="w-full bg-white border border-amber-300 p-1.5 rounded-lg text-xs font-bold text-slate-900">
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-[10px] font-bold text-slate-700">Incentive Reward Amount (₹):</label>
+                                <input type="number" id="adminIncentiveBonusInput" value="50" class="w-full bg-white border border-amber-300 p-1.5 rounded-lg text-xs font-bold text-slate-900">
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-[10px] font-bold text-slate-700">Customer Extra Offer/Incentive Amount (₹ added to total fare or discount):</label>
+                                <input type="number" id="adminCustomerExtraOfferInput" value="0" class="w-full bg-white border border-amber-300 p-1.5 rounded-lg text-xs font-bold text-slate-900">
+                            </div>
+                            <button onclick="saveAdminIncentiveSettings()" class="w-full bg-indigo-600 text-white py-1.5 rounded-lg font-bold text-[11px]">Save Incentives & Offers</button>
+                        </div>
+
+                        <div class="bg-amber-50/70 p-2.5 rounded-xl space-y-1.5 border border-amber-300">
+                            <h4 class="font-bold text-slate-900 uppercase text-[11px]">Vehicle Category Fares Management</h4>
+                            <div id="adminVehicleRatesList" class="space-y-1.5 max-h-36 overflow-y-auto"></div>
+                            <button onclick="saveVehicleRates()" class="w-full bg-purple-600 text-white py-1.5 rounded-lg font-bold text-[11px]">Update Category Rates</button>
+                        </div>
+
+                        <div class="space-y-1.5 border-b border-amber-200 pb-2">
+                            <h4 class="font-bold text-amber-800 uppercase text-[11px]">Driver Approval List (Pending):</h4>
+                            <div id="adminDriverApprovalList" class="bg-amber-50 p-2 rounded-xl max-h-28 overflow-y-auto space-y-1.5">
+                                <p class="text-slate-500 text-[10px]">Loading pending drivers...</p>
+                            </div>
+                        </div>
+
+                        <div class="space-y-1.5 border-b border-amber-200 pb-2">
+                            <h4 class="font-bold text-amber-800 uppercase text-[11px]">Approved Partners & Earnings / Orders Track:</h4>
+                            <div id="adminApprovedDriversList" class="bg-amber-50 p-2 rounded-xl max-h-36 overflow-y-auto space-y-1.5 text-[10px]">
+                                <p class="text-slate-500">Loading approved partners...</p>
+                            </div>
+                        </div>
+
+                        <div class="space-y-1.5 pb-2">
+                            <h4 class="font-bold text-amber-800 uppercase text-[11px]">Active Ride & E-Commerce Orders Management:</h4>
+                            <div id="adminActiveBookingList" class="bg-amber-50 p-2 rounded-xl max-h-40 overflow-y-auto space-y-1.5 text-[10px]">
+                                <p class="text-slate-500">Loading active orders...</p>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- Install App Button -->
+            <div class="text-center my-2">
+                <button id="installBtn" style="display:none;" class="w-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black py-3 rounded-2xl shadow-lg text-xs tracking-wide flex items-center justify-center space-x-2 border-2 border-amber-500 cursor-pointer">
+                    <i class="fa-solid fa-download"></i>
+                    <span>Install InRide App</span>
+                </button>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        function updatePwaManifest(logoUrl) {
+            const manifestData = {
+                "name": "InRide",
+                "short_name": "InRide",
+                "start_url": "./",
+                "display": "standalone",
+                "background_color": "#f59e0b",
+                "theme_color": "#f59e0b",
+                "icons": [
+                    { "src": logoUrl, "sizes": "192x192", "type": "image/png" },
+                    { "src": logoUrl, "sizes": "512x512", "type": "image/png" }
+                ]
+            };
+            const stringManifest = JSON.stringify(manifestData);
+            const blob = new Blob([stringManifest], {type: 'application/manifest+json'});
+            const manifestURL = URL.createObjectURL(blob);
+            document.querySelector('#pwaManifest').setAttribute('href', manifestURL);
+        }
+
+        updatePwaManifest("https://i.ibb.co.com/6X29wZ7z/37865-6.png");
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                const swCode = `
+                    self.addEventListener('install', (e) => { self.skipWaiting(); });
+                    self.addEventListener('activate', (e) => { clients.claim(); });
+                    self.addEventListener('fetch', (e) => { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); });
+                `;
+                const swBlob = new Blob([swCode], { type: 'text/javascript' });
+                const swUrl = URL.createObjectURL(swBlob);
+                navigator.serviceWorker.register(swUrl).catch(err => console.log('SW registration failed', err));
+            });
+        }
+
+        let deferredPrompt;
+        const installBtn = document.getElementById('installBtn');
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            if(installBtn) {
+                installBtn.style.display = 'flex';
+            }
+        });
+
+        if(installBtn) {
+            installBtn.addEventListener('click', () => {
+                installBtn.style.display = 'none';
+                if(deferredPrompt) {
+                    deferredPrompt.prompt();
+                    deferredPrompt.userChoice.then((choiceResult) => {
+                        deferredPrompt = null;
+                    });
+                }
+            });
+        }
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBzPB54UFETqwp44RLLG7OCieuBrcLrED8",
+            authDomain: "business-mart-ce95b.firebaseapp.com",
+            databaseURL: "https://business-mart-ce95b-default-rtdb.firebaseio.com",
+            projectId: "business-mart-ce95b",
+            storageBucket: "business-mart-ce95b.firebasestorage.app",
+            messagingSenderId: "170861890839",
+            appId: "1:170861890839:web:0c08c0c7eff0866f533b52",
+            measurementId: "G-R85X333BEJ"
+        };
+
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
+        const db = firebase.database();
+
+        let logoClickCount = 0;
+        let selectedRideName = "Toto";
+        let customerLat = 22.5726, customerLng = 88.3639;
+        let dropLat = null, dropLng = null;
+        let calculatedDistanceKm = 0;
+        let map, markerPickup, markerDrop, routeLine;
+        let storeMap, storeMarker, storeLat = 22.5726, storeLng = 88.3639;
+        let mapSelectionMode = 'drop';
+        let selectedTip = 0;
+        let cartItems = [];
+        let storeCategories = [];
+        let storeProducts = [];
+        let currentSelectedStoreCategory = 'All';
+
+        let globalIncentiveSettings = {
+            targetCount: 5,
+            incentiveBonus: 50,
+            customerExtraOffer: 0
+        };
+
+        let vehicleRates = [
+            { name: "Bike", icon: "🏍️", baseFare: 30, perKm: 10, note: "1 Passenger" },
+            { name: "Batt. Bike", icon: "🛵", baseFare: 20, perKm: 6, note: "1 Passenger" },
+            { name: "Toto", icon: "🛺", baseFare: 20, perKm: 8, note: "2 Passengers" },
+            { name: "Auto", icon: "🛺", baseFare: 50, perKm: 14, note: "3 Passengers" },
+            { name: "4-Wheeler", icon: "🚗", baseFare: 99, perKm: 17, note: "4 Passengers" },
+            { name: "Parcel", icon: "📦", baseFare: 40, perKm: 15, note: "Delivery Service" },
+            { name: "Emergency", icon: "🚑", baseFare: 100, perKm: 30, note: "Emergency Ride" },
+            { name: "Mart & Food", icon: "🛍️", baseFare: 30, perKm: 12, note: "30-Min Delivery" }
+        ];
+
+        window.addEventListener('DOMContentLoaded', () => {
+            db.ref('activeBooking').remove();
+            db.ref('completedRide').remove();
+
+            loadVehicleRatesFromFirebase();
+            loadGlobalLogo();
+            loadIncentiveSettingsFirebase();
+            loadWhatsappGroupLinkFirebase();
+            loadStoreDataFirebase();
+            checkDriverStatusFirebase();
+            listenToActiveBookings();
+            initBannerSlider();
+            initDynamicColorChanger();
+
+            setTimeout(() => {
+                document.getElementById('splashScreen').style.opacity = '0';
+                setTimeout(() => {
+                    document.getElementById('splashScreen').style.display = 'none';
+                    document.getElementById('appContainer').classList.remove('hidden');
+                    initMap();
+                    speakWelcomeVoice();
+                }, 700);
+            }, 2500);
+        });
+
+        // --- Image Compression to KB Utility ---
+        function compressImageToKB(file, callback) {
+            const reader = new FileReader();
+            reader.readAsDataURL(file);
+            reader.onload = function(event) {
+                const img = new Image();
+                img.src = event.target.result;
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    let width = img.width;
+                    let height = img.height;
+                    const maxDim = 400; // resize to max dimension 400px to keep file size small in KB
+                    if (width > height) {
+                        if (width > maxDim) { height *= maxDim / width; width = maxDim; }
+                    } else {
+                        if (height > maxDim) { width *= maxDim / height; height = maxDim; }
+                    }
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+                    callback(dataUrl);
+                }
+            }
+        }
+
+        function loadStoreDataFirebase() {
+            db.ref('store/location').on('value', (snap) => {
+                let loc = snap.val();
+                if(loc) {
+                    storeLat = loc.lat;
+                    storeLng = loc.lng;
+                }
+            });
+
+            db.ref('store/categories').on('value', (snap) => {
+                let cats = snap.val();
+                storeCategories = cats ? Object.values(cats) : [
+                    { id: 'c1', name: 'Groceries', img: 'https://i.ibb.co.com/6X29wZ7z/37865-6.png' },
+                    { id: 'c2', name: 'Fast Food', img: 'https://i.ibb.co.com/6X29wZ7z/37865-6.png' },
+                    { id: 'c3', name: 'Vegetables', img: 'https://i.ibb.co.com/6X29wZ7z/37865-6.png' }
+                ];
+                renderStoreCategoriesUI();
+            });
+
+            db.ref('store/products').on('value', (snap) => {
+                let prods = snap.val();
+                storeProducts = prods ? Object.values(prods) : [];
+                renderStoreProductsUI();
+            });
+        }
+
+        function renderStoreCategoriesUI() {
+            let filterContainer = document.getElementById('storeCategoryFilterContainer');
+            if(filterContainer) {
+                let html = `<button onclick="filterStoreCategory('All')" class="store-cat-btn ${currentSelectedStoreCategory === 'All' ? 'bg-amber-500 text-slate-950 font-black' : 'bg-slate-100 text-slate-800'} px-3 py-1 rounded-full text-[10px] shrink-0">All Items</button>`;
+                storeCategories.forEach(c => {
+                    html += `<button onclick="filterStoreCategory('${c.name}')" class="store-cat-btn ${currentSelectedStoreCategory === c.name ? 'bg-amber-500 text-slate-950 font-black' : 'bg-slate-100 text-slate-800'} px-3 py-1 rounded-full text-[10px] shrink-0">${c.name}</button>`;
+                });
+                filterContainer.innerHTML = html;
+            }
+
+            let adminSel = document.getElementById('adminProdCategorySelect');
+            if(adminSel) {
+                adminSel.innerHTML = storeCategories.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+            }
+
+            let adminCatList = document.getElementById('adminStoreCategoriesList');
+            if(adminCatList) {
+                adminCatList.innerHTML = storeCategories.map((c, idx) => `
+                    <div class="bg-white p-1.5 rounded border border-amber-300 flex justify-between items-center text-[10px]">
+                        <div class="flex items-center space-x-1.5">
+                            <img src="${c.img}" class="w-6 h-6 rounded object-cover">
+                            <span class="font-bold">${c.name}</span>
+                        </div>
+                        <button onclick="deleteStoreCategory('${c.id}')" class="text-red-600 font-bold underline">Delete</button>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function renderStoreProductsUI() {
+            let grid = document.getElementById('storeProductsGrid');
+            if(grid) {
+                let filtered = currentSelectedStoreCategory === 'All' ? storeProducts : storeProducts.filter(p => p.category === currentSelectedStoreCategory);
+                if(filtered.length === 0) {
+                    grid.innerHTML = `<p class="text-[10px] text-slate-500 col-span-2 text-center py-4">No products found in this category.</p>`;
+                } else {
+                    grid.innerHTML = filtered.map(p => `
+                        <div class="bg-amber-50 p-2 rounded-xl border border-amber-300 flex flex-col justify-between space-y-1 text-slate-900">
+                            <div>
+                                <img src="${p.img}" class="w-full h-20 rounded-lg object-cover mb-1 border border-amber-200">
+                                <span class="bg-slate-900 text-amber-300 px-1.5 py-0.5 rounded text-[8px] font-bold">${p.category}</span>
+                                <h4 class="font-black text-xs leading-tight mt-0.5 text-slate-900">${p.name}</h4>
+                                <p class="text-[9px] text-slate-500 font-medium">${p.weight || '1 unit'}</p>
+                            </div>
+                            <div class="flex justify-between items-center pt-1 border-t border-amber-200">
+                                <span class="font-black text-xs text-amber-900">₹${p.price}</span>
+                                <button onclick="addToCart('${p.id}')" class="bg-amber-500 text-slate-950 px-2 py-1 rounded-lg font-black text-[9px] shadow hover:bg-amber-400">
+                                    + Add
+                                </button>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            }
+
+            let adminProdList = document.getElementById('adminStoreProductsList');
+            if(adminProdList) {
+                adminProdList.innerHTML = storeProducts.map(p => `
+                    <div class="bg-white p-1.5 rounded border border-amber-300 flex justify-between items-center text-[10px]">
+                        <div class="flex items-center space-x-1.5">
+                            <img src="${p.img}" class="w-6 h-6 rounded object-cover">
+                            <div>
+                                <p class="font-bold leading-none">${p.name}</p>
+                                <p class="text-[8px] text-slate-500">₹${p.price} • ${p.category}</p>
+                            </div>
+                        </div>
+                        <button onclick="deleteStoreProduct('${p.id}')" class="text-red-600 font-bold underline">Delete</button>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function filterStoreCategory(catName) {
+            currentSelectedStoreCategory = catName;
+            renderStoreCategoriesUI();
+            renderStoreProductsUI();
+        }
+
+        function addToCart(prodId) {
+            let prod = storeProducts.find(p => p.id === prodId);
+            if(!prod) return;
+            let existing = cartItems.find(item => item.id === prodId);
+            if(existing) {
+                existing.qty++;
+            } else {
+                cartItems.push({ ...prod, qty: 1 });
+            }
+            updateCartBadge();
+            alert(`Added ${prod.name} to cart!`);
+        }
+
+        function updateCartBadge() {
+            let totalCount = cartItems.reduce((acc, item) => acc + item.qty, 0);
+            let badge = document.getElementById('cartCountBadge');
+            if(badge) badge.innerText = totalCount;
+        }
+
+        function openCartModal() {
+            renderCartModalList();
+            document.getElementById('cartModal').classList.remove('hidden');
+        }
+
+        function closeCartModal() {
+            document.getElementById('cartModal').classList.add('hidden');
+        }
+
+        function renderCartModalList() {
+            let list = document.getElementById('cartItemsList');
+            if(cartItems.length === 0) {
+                list.innerHTML = `<p class="text-xs text-slate-500 text-center py-4">Your cart is empty.</p>`;
+                document.getElementById('cartSubtotalDisplay').innerText = `₹0`;
+                document.getElementById('cartGrandTotalDisplay').innerText = `₹20`;
+                return;
+            }
+
+            let subtotal = 0;
+            list.innerHTML = cartItems.map((item, idx) => {
+                let itemTotal = item.price * item.qty;
+                subtotal += itemTotal;
+                return `
+                    <div class="flex justify-between items-center bg-amber-50 p-2 rounded-xl border border-amber-200 text-xs">
+                        <div class="flex items-center space-x-2">
+                            <img src="${item.img}" class="w-8 h-8 rounded-lg object-cover">
+                            <div>
+                                <p class="font-bold text-slate-900 leading-tight">${item.name}</p>
+                                <p class="text-[9px] text-amber-800 font-bold">₹${item.price} x ${item.qty} = ₹${itemTotal}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-1">
+                            <button onclick="changeCartQty(${idx}, -1)" class="bg-amber-300 text-slate-950 w-5 h-5 rounded font-black flex items-center justify-center">-</button>
+                            <span class="font-bold px-1 text-xs">${item.qty}</span>
+                            <button onclick="changeCartQty(${idx}, 1)" class="bg-amber-300 text-slate-950 w-5 h-5 rounded font-black flex items-center justify-center">+</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            let delFee = 20;
+            document.getElementById('cartSubtotalDisplay').innerText = `₹${subtotal}`;
+            document.getElementById('cartDeliveryFeeDisplay').innerText = `₹${delFee}`;
+            document.getElementById('cartGrandTotalDisplay').innerText = `₹${subtotal + delFee}`;
+        }
+
+        function changeCartQty(idx, delta) {
+            cartItems[idx].qty += delta;
+            if(cartItems[idx].qty <= 0) {
+                cartItems.splice(idx, 1);
+            }
+            updateCartBadge();
+            renderCartModalList();
+        }
+
+        function confirmEcommerceOrder() {
+            if(cartItems.length === 0) {
+                alert("Please add items to your cart first!");
+                return;
+            }
+            let name = document.getElementById('cartCustomerName').value.trim();
+            let phone = document.getElementById('cartCustomerPhone').value.trim();
+            let addr = document.getElementById('cartCustomerAddress').value.trim();
+
+            if(!name || !phone || !addr) {
+                alert("Please fill name, phone number and delivery address!");
+                return;
+            }
+
+            let subtotal = cartItems.reduce((acc, i) => acc + (i.price * i.qty), 0);
+            let totalFare = subtotal + 20;
+
+            let bookingData = {
+                type: 'E-COMMERCE',
+                customerName: name,
+                customerPhone: phone,
+                address: addr,
+                items: cartItems,
+                pickupLat: storeLat,
+                pickupLng: storeLng,
+                dropLat: customerLat,
+                dropLng: customerLng,
+                distance: 2,
+                fare: totalFare,
+                status: 'SEARCHING',
+                otp: Math.floor(1000 + Math.random() * 9000).toString(),
+                timestamp: Date.now()
+            };
+
+            db.ref('activeBooking').set(bookingData);
+            closeCartModal();
+            cartItems = [];
+            updateCartBadge();
+            document.getElementById('customerLiveStatusBox').classList.remove('hidden');
+            speakVoice("Your E-Commerce order has been placed. Searching for nearest delivery partner.");
+        }
+
+        function addNewStoreCategory() {
+            let name = document.getElementById('adminNewCatName').value.trim();
+            let fileInput = document.getElementById('adminNewCatImgFile');
+            if(!name) { alert("Enter category name!"); return; }
+
+            let catId = 'cat_' + Date.now();
+            let saveCat = (imgUrl) => {
+                db.ref(`store/categories/${catId}`).set({
+                    id: catId,
+                    name: name,
+                    img: imgUrl || 'https://i.ibb.co.com/6X29wZ7z/37865-6.png'
+                });
+                document.getElementById('adminNewCatName').value = '';
+                alert("Category added successfully!");
+            };
+
+            if(fileInput.files && fileInput.files[0]) {
+                compressImageToKB(fileInput.files[0], (compressedData) => {
+                    saveCat(compressedData);
+                });
+            } else {
+                saveCat('https://i.ibb.co.com/6X29wZ7z/37865-6.png');
+            }
+        }
+
+        function deleteStoreCategory(catId) {
+            if(confirm("Delete this category?")) {
+                db.ref(`store/categories/${catId}`).remove();
+            }
+        }
+
+        function addNewStoreProduct() {
+            let cat = document.getElementById('adminProdCategorySelect').value;
+            let name = document.getElementById('adminProdName').value.trim();
+            let price = parseFloat(document.getElementById('adminProdPrice').value);
+            let weight = document.getElementById('adminProdWeight').value.trim();
+            let fileInput = document.getElementById('adminProdImgFile');
+
+            if(!name || !price) { alert("Enter product name and price!"); return; }
+
+            let prodId = 'prod_' + Date.now();
+            let saveProd = (imgUrl) => {
+                db.ref(`store/products/${prodId}`).set({
+                    id: prodId,
+                    category: cat,
+                    name: name,
+                    price: price,
+                    weight: weight || '1 Unit',
+                    img: imgUrl || 'https://i.ibb.co.com/6X29wZ7z/37865-6.png'
+                });
+                document.getElementById('adminProdName').value = '';
+                document.getElementById('adminProdPrice').value = '';
+                document.getElementById('adminProdWeight').value = '';
+                alert("Product added to store!");
+            };
+
+            if(fileInput.files && fileInput.files[0]) {
+                compressImageToKB(fileInput.files[0], (compressedData) => {
+                    saveProd(compressedData);
+                });
+            } else {
+                saveProd('https://i.ibb.co.com/6X29wZ7z/37865-6.png');
+            }
+        }
+
+        function deleteStoreProduct(prodId) {
+            if(confirm("Delete this product?")) {
+                db.ref(`store/products/${prodId}`).remove();
+            }
+        }
+
+        function saveStoreLocation() {
+            db.ref('store/location').set({ lat: storeLat, lng: storeLng });
+            alert("E-Commerce Store Location Saved!");
+        }
+
+        function loadVehicleRatesFromFirebase() {
+            db.ref('vehicleRates').on('value', (snap) => {
+                let val = snap.val();
+                if(val && Array.isArray(val)) {
+                    vehicleRates = val;
+                }
+                renderCategoryGrid();
+                renderAdminRatesList();
+            });
+        }
+
+        function loadIncentiveSettingsFirebase() {
+            db.ref('incentiveSettings').on('value', (snap) => {
+                let val = snap.val();
+                if(val) {
+                    globalIncentiveSettings = val;
+                    document.getElementById('adminTargetCountInput').value = globalIncentiveSettings.targetCount || 5;
+                    document.getElementById('adminIncentiveBonusInput').value = globalIncentiveSettings.incentiveBonus || 50;
+                    document.getElementById('adminCustomerExtraOfferInput').value = globalIncentiveSettings.customerExtraOffer || 0;
+                    
+                    let targetText = `Daily Target: Complete ${globalIncentiveSettings.targetCount} orders to unlock ₹${globalIncentiveSettings.incentiveBonus} bonus!`;
+                    let el = document.getElementById('driverTargetNoticeText');
+                    if(el) el.innerText = targetText;
+
+                    let noteEl = document.getElementById('customerOfferNoteDisplay');
+                    if(noteEl) {
+                        noteEl.innerText = globalIncentiveSettings.customerExtraOffer > 0 
+                            ? `* Special Admin Incentive Applied: ₹${globalIncentiveSettings.customerExtraOffer} discount/offer included!`
+                            : `* Includes Platform Fee & Admin Special Incentives if any.`;
+                    }
+                }
+            });
+        }
+
+        function saveAdminIncentiveSettings() {
+            let tc = parseInt(document.getElementById('adminTargetCountInput').value) || 5;
+            let ib = parseFloat(document.getElementById('adminIncentiveBonusInput').value) || 50;
+            let ceo = parseFloat(document.getElementById('adminCustomerExtraOfferInput').value) || 0;
+
+            db.ref('incentiveSettings').set({
+                targetCount: tc,
+                incentiveBonus: ib,
+                customerExtraOffer: ceo
+            });
+            alert("Incentives & Offers settings updated successfully!");
+        }
+
+        function loadWhatsappGroupLinkFirebase() {
+            db.ref('whatsappGroupLink').on('value', (snap) => {
+                let link = snap.val();
+                if(link) {
+                    document.getElementById('driverWhatsappGroupBtn').href = link;
+                    document.getElementById('adminWhatsappGroupInput').value = link;
+                }
+            });
+        }
+
+        function saveAdminWhatsappGroupLink() {
+            let link = document.getElementById('adminWhatsappGroupInput').value.trim();
+            if(!link) { alert("Please enter valid link"); return; }
+            db.ref('whatsappGroupLink').set(link);
+            alert("WhatsApp Group Link Updated!");
+        }
+
+        function loadGlobalLogo() {
+            db.ref('appLogoUrl').on('value', (snap) => {
+                let logoUrl = snap.val();
+                if(logoUrl) {
+                    document.querySelectorAll('.global-logo').forEach(img => img.src = logoUrl);
+                    document.getElementById('adminLogoPreview').src = logoUrl;
+                    updatePwaManifest(logoUrl);
+                }
+            });
+        }
+
+        function handleAdminLogoUpload(e) {
+            let file = e.target.files[0];
+            if(file) {
+                compressImageToKB(file, (compressedData) => {
+                    db.ref('appLogoUrl').set(compressedData);
+                    alert("App Logo Updated Successfully across website!");
+                });
+            }
+        }
+
+        function renderCategoryGrid() {
+            const grid = document.getElementById('categoryGrid');
+            grid.innerHTML = vehicleRates.map((v) => {
+                const isSelected = v.name === selectedRideName;
+                return `
+                    <div onclick="selectCategory('${v.name}')" class="cursor-pointer p-2 rounded-2xl border-2 text-center transition card-shadow ${isSelected ? 'border-amber-500 bg-amber-100 text-slate-950 font-extrabold scale-102' : 'border-amber-200 bg-white text-slate-700 hover:border-amber-400'}">
+                        <div class="text-2xl">${v.icon}</div>
+                        <h4 class="font-black text-xs mt-1">${v.name}</h4>
+                        <p class="text-[9px] text-slate-500">${v.note}</p>
+                        <span class="text-[10px] font-black text-amber-900 block mt-0.5">₹${v.baseFare} Base</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectCategory(name) {
+            selectedRideName = name;
+            renderCategoryGrid();
+            
+            let storeSection = document.getElementById('ecommerceStoreSection');
+            let mapSection = document.getElementById('rideMapSection');
+            let locationInfoBox = document.getElementById('rideLocationInfoBox');
+            let tipSection = document.getElementById('rideTipSection');
+
+            if(name === "Mart & Food") {
+                if(storeSection) storeSection.classList.remove('hidden');
+                if(mapSection) mapSection.classList.add('hidden');
+                if(locationInfoBox) locationInfoBox.classList.add('hidden');
+                if(tipSection) tipSection.classList.add('hidden');
+            } else {
+                if(storeSection) storeSection.classList.add('hidden');
+                if(mapSection) mapSection.classList.remove('hidden');
+                if(locationInfoBox) locationInfoBox.classList.remove('hidden');
+                if(tipSection) tipSection.classList.remove('hidden');
+            }
+
+            calculateAndUpdateFare();
+        }
+
+        function applyTipAmount() {
+            let input = document.getElementById('customerTipInput').value;
+            let val = parseFloat(input) || 0;
+            if(val < 0 || val > 5000) {
+                alert("Tip amount must be between ₹0 and ₹5000");
+                return;
+            }
+            selectedTip = val;
+            document.getElementById('appliedTipDisplay').innerText = `Tip Added: ₹${selectedTip}`;
+            calculateAndUpdateFare();
+        }
+
+        function renderAdminRatesList() {
+            const list = document.getElementById('adminVehicleRatesList');
+            list.innerHTML = vehicleRates.map((v, i) => `
+                <div class="bg-white p-2 rounded-xl border border-amber-300 space-y-1">
+                    <div class="flex justify-between items-center font-bold">
+                        <span>${v.icon} ${v.name}</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1 text-[10px]">
+                        <div>
+                            <label class="text-slate-500">Base Fare (₹):</label>
+                            <input type="number" id="baseFare_${i}" value="${v.baseFare}" class="w-full bg-amber-50 border border-amber-300 p-1 rounded font-bold">
+                        </div>
+                        <div>
+                            <label class="text-slate-500">Per KM Rate (₹):</label>
+                            <input type="number" id="perKm_${i}" value="${v.perKm}" class="w-full bg-amber-50 border border-amber-300 p-1 rounded font-bold">
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function saveVehicleRates() {
+            vehicleRates.forEach((v, i) => {
+                v.baseFare = parseFloat(document.getElementById(`baseFare_${i}`).value) || v.baseFare;
+                v.perKm = parseFloat(document.getElementById(`perKm_${i}`).value) || v.perKm;
+            });
+            db.ref('vehicleRates').set(vehicleRates);
+            alert("Vehicle Fares Updated!");
+        }
+
+        function initMap() {
+            map = L.map('map', { zoomControl: false }).setView([customerLat, customerLng], 14);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+
+            markerPickup = L.marker([customerLat, customerLng], { draggable: true }).addTo(map)
+                .bindPopup("Pickup Location").openPopup();
+
+            markerPickup.on('dragend', function(e) {
+                let position = markerPickup.getLatLng();
+                customerLat = position.lat;
+                customerLng = position.lng;
+                updatePickupDropText();
+                calculateAndUpdateFare();
+            });
+
+            map.on('click', function(e) {
+                if(mapSelectionMode === 'pickup') {
+                    customerLat = e.latlng.lat;
+                    customerLng = e.latlng.lng;
+                    markerPickup.setLatLng(e.latlng);
+                } else {
+                    dropLat = e.latlng.lat;
+                    dropLng = e.latlng.lng;
+                    if(!markerDrop) {
+                        markerDrop = L.marker([dropLat, dropLng], { draggable: true }).addTo(map).bindPopup("Drop Location");
+                        markerDrop.on('dragend', function(ev) {
+                            let pos = markerDrop.getLatLng();
+                            dropLat = pos.lat;
+                            dropLng = pos.lng;
+                            updatePickupDropText();
+                            calculateAndUpdateFare();
+                        });
+                    } else {
+                        markerDrop.setLatLng(e.latlng);
+                    }
+                }
+                updatePickupDropText();
+                calculateAndUpdateFare();
+            });
+
+            panToCurrentLocation();
+
+            setTimeout(() => {
+                let storeMapElem = document.getElementById('storeMap');
+                if(storeMapElem) {
+                    storeMap = L.map('storeMap', { zoomControl: false }).setView([storeLat, storeLng], 14);
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(storeMap);
+                    storeMarker = L.marker([storeLat, storeLng], { draggable: true }).addTo(storeMap);
+                    storeMarker.on('dragend', (e) => {
+                        let pos = storeMarker.getLatLng();
+                        storeLat = pos.lat;
+                        storeLng = pos.lng;
+                    });
+                }
+            }, 1000);
+        }
+
+        function panToCurrentLocation() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition((position) => {
+                    customerLat = position.coords.latitude;
+                    customerLng = position.coords.longitude;
+                    if(map && markerPickup) {
+                        map.setView([customerLat, customerLng], 15);
+                        markerPickup.setLatLng([customerLat, customerLng]);
+                    }
+                    updatePickupDropText();
+                    calculateAndUpdateFare();
+                }, () => {
+                    console.log("GPS Location Access Denied or Timed Out.");
+                });
+            }
+        }
+
+        function setMapSelectionMode(mode) {
+            mapSelectionMode = mode;
+            let btnPickup = document.getElementById('btnSelectPickup');
+            let btnDrop = document.getElementById('btnSelectDrop');
+
+            if(mode === 'pickup') {
+                btnPickup.className = "bg-amber-500 text-slate-950 font-black py-1.5 rounded-xl text-[10px] shadow border-2 border-amber-600";
+                btnDrop.className = "bg-slate-900 text-amber-300 font-black py-1.5 rounded-xl text-[10px] shadow border border-amber-400";
+            } else {
+                btnDrop.className = "bg-amber-500 text-slate-950 font-black py-1.5 rounded-xl text-[10px] shadow border-2 border-amber-600";
+                btnPickup.className = "bg-slate-900 text-amber-300 font-black py-1.5 rounded-xl text-[10px] shadow border border-amber-400";
+            }
+        }
+
+        function updatePickupDropText() {
+            document.getElementById('displayPickupLocation').innerText = `Pickup: ${customerLat.toFixed(4)}, ${customerLng.toFixed(4)}`;
+            if(dropLat) {
+                document.getElementById('displayDropLocation').innerText = `Drop: ${dropLat.toFixed(4)}, ${dropLng.toFixed(4)}`;
+            } else {
+                document.getElementById('displayDropLocation').innerText = `Drop Location: Tap map to select`;
+            }
+        }
+
+        function calculateAndUpdateFare() {
+            if (!dropLat || !dropLng) {
+                calculatedDistanceKm = 0;
+            } else {
+                const R = 6371; 
+                const dLat = (dropLat - customerLat) * Math.PI / 180;
+                const dLon = (dropLng - customerLng) * Math.PI / 180;
+                const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                          Math.cos(customerLat * Math.PI / 180) * Math.cos(dropLat * Math.PI / 180) *
+                          Math.sin(dLon/2) * Math.sin(dLon/2);
+                const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+                calculatedDistanceKm = Math.round(R * c * 10) / 10;
+                if(calculatedDistanceKm < 1) calculatedDistanceKm = 1;
+            }
+
+            if(routeLine && map) map.removeLayer(routeLine);
+            if(dropLat && map) {
+                routeLine = L.polyline([[customerLat, customerLng], [dropLat, dropLng]], {color: '#f59e0b', weight: 4, opacity: 0.8}).addTo(map);
+            }
+
+            const cat = vehicleRates.find(v => v.name === selectedRideName) || vehicleRates[0];
+            let rawFare = cat.baseFare + (calculatedDistanceKm * cat.perKm);
+            
+            let extraOffer = globalIncentiveSettings.customerExtraOffer || 0;
+            let finalFare = Math.round(rawFare + selectedTip - extraOffer);
+            if(finalFare < 10) finalFare = 10;
+
+            document.getElementById('distanceBadge').innerText = `${calculatedDistanceKm} km`;
+            document.getElementById('fareBadge').innerText = `₹${finalFare}`;
+        }
+
+        function switchTab(role) {
+            const customerView = document.getElementById('customerView');
+            const driverView = document.getElementById('driverView');
+            const tabCustomer = document.getElementById('tabCustomer');
+            const tabDriver = document.getElementById('tabDriver');
+
+            if (role === 'customer') {
+                customerView.classList.remove('hidden');
+                driverView.classList.add('hidden');
+                tabCustomer.className = 'px-3 py-1 rounded-full bg-amber-500 text-slate-950 shadow-sm transition font-black';
+                tabDriver.className = 'px-3 py-1 rounded-full text-slate-800 transition font-bold';
+            } else {
+                customerView.classList.add('hidden');
+                driverView.classList.remove('hidden');
+                tabDriver.className = 'px-3 py-1 rounded-full bg-amber-500 text-slate-950 shadow-sm transition font-black';
+                tabCustomer.className = 'px-3 py-1 rounded-full text-slate-800 transition font-bold';
+            }
+        }
+
+        function triggerBooking() {
+            if(selectedRideName === "Mart & Food") {
+                openCartModal();
+                return;
+            }
+
+            if (!dropLat) {
+                alert("Please tap on the map to select a drop location first!");
+                return;
+            }
+            const cat = vehicleRates.find(v => v.name === selectedRideName) || vehicleRates[0];
+            let rawFare = cat.baseFare + (calculatedDistanceKm * cat.perKm);
+            let extraOffer = globalIncentiveSettings.customerExtraOffer || 0;
+            let totalFare = Math.round(rawFare + selectedTip - extraOffer);
+            if(totalFare < 10) totalFare = 10;
+
+            document.getElementById('modalRideName').innerText = selectedRideName;
+            document.getElementById('modalDistance').innerText = `${calculatedDistanceKm} km`;
+            document.getElementById('modalTipDisplay').innerText = `₹${selectedTip}`;
+            document.getElementById('modalTotalFare').innerText = totalFare;
+            document.getElementById('customerLoginModal').classList.remove('hidden');
+        }
+
+        function closeCustomerLogin() {
+            document.getElementById('customerLoginModal').classList.add('hidden');
+        }
+
+        function confirmAndBookRide() {
+            const name = document.getElementById('customerName').value.trim();
+            const phone = document.getElementById('customerPhone').value.trim();
+
+            if (!name || !phone) {
+                alert("Please enter both your name and phone number!");
+                return;
+            }
+
+            const cat = vehicleRates.find(v => v.name === selectedRideName) || vehicleRates[0];
+            let rawFare = cat.baseFare + (calculatedDistanceKm * cat.perKm);
+            let extraOffer = globalIncentiveSettings.customerExtraOffer || 0;
+            let totalFare = Math.round(rawFare + selectedTip - extraOffer);
+            if(totalFare < 10) totalFare = 10;
+
+            const bookingData = {
+                type: 'RIDE',
+                customerName: name,
+                customerPhone: phone,
+                rideName: selectedRideName,
+                distance: calculatedDistanceKm,
+                tip: selectedTip,
+                fare: totalFare,
+                pickupLat: customerLat,
+                pickupLng: customerLng,
+                dropLat: dropLat,
+                dropLng: dropLng,
+                status: 'SEARCHING',
+                otp: Math.floor(1000 + Math.random() * 9000).toString(),
+                timestamp: Date.now()
+            };
+
+            db.ref('activeBooking').set(bookingData);
+            closeCustomerLogin();
+            document.getElementById('customerLiveStatusBox').classList.remove('hidden');
+            speakVoice("Your booking is confirmed! Searching for nearby drivers.");
+        }
+
+        function registerDriver() {
+            const name = document.getElementById('driverNameInput').value.trim();
+            const phone = document.getElementById('driverPhoneInput').value.trim();
+            const vehicle = document.getElementById('driverVehicleNo').value.trim();
+            const refCode = document.getElementById('driverReferralCodeInput').value.trim();
+
+            if (!name || !phone || !vehicle) {
+                alert("Please fill all driver registration details!");
+                return;
+            }
+
+            let driverId = 'DRV_' + phone;
+            let myReferralCode = 'REF' + phone.slice(-4);
+
+            const driverData = {
+                id: driverId,
+                name: name,
+                phone: phone,
+                vehicleNo: vehicle,
+                referredBy: refCode || '',
+                myReferralCode: myReferralCode,
+                status: 'PENDING',
+                online: true,
+                walletDue: 0,
+                ecomWallet: 0,
+                ordersDone: 0,
+                earnings12h: 0,
+                incentiveWon: 0,
+                registeredAt: Date.now()
+            };
+
+            db.ref(`drivers/${driverId}`).set(driverData);
+            localStorage.setItem('inride_driver_id', driverId);
+            checkDriverStatusFirebase();
+            speakVoice("Registration submitted. Please wait for admin approval.");
+        }
+
+        function checkDriverStatusFirebase() {
+            let driverId = localStorage.getItem('inride_driver_id');
+            if (!driverId) return;
+
+            db.ref(`drivers/${driverId}`).on('value', (snap) => {
+                let d = snap.val();
+                if (!d) return;
+
+                document.getElementById('driverRegSection').classList.add('hidden');
+
+                if (d.status === 'PENDING') {
+                    document.getElementById('driverPendingBox').classList.remove('hidden');
+                    document.getElementById('driverDashboardBox').classList.add('hidden');
+                    document.getElementById('driverBlockedBox').classList.add('hidden');
+                } else if (d.walletDue >= 100) {
+                    document.getElementById('driverBlockedBox').classList.remove('hidden');
+                    document.getElementById('driverDashboardBox').classList.add('hidden');
+                    document.getElementById('driverPendingBox').classList.add('hidden');
+                    document.getElementById('blockedWalletAmount').innerText = `₹${d.walletDue}`;
+                } else if (d.status === 'APPROVED') {
+                    document.getElementById('driverPendingBox').classList.add('hidden');
+                    document.getElementById('driverBlockedBox').classList.add('hidden');
+                    document.getElementById('driverDashboardBox').classList.remove('hidden');
+                    document.getElementById('driverWalletDisplay').innerText = `₹${d.walletDue}`;
+                    document.getElementById('driverEcomWalletDisplay').innerText = `₹${d.ecomWallet || 0}`;
+                    document.getElementById('driverMyReferralCodeDisplay').innerText = `Ref: ${d.myReferralCode}`;
+                    
+                    document.getElementById('driverOrdersCountDisplay').innerText = d.ordersDone || 0;
+                    document.getElementById('driverEarningsDisplay').innerText = `₹${d.earnings12h || 0}`;
+                    document.getElementById('driverIncentiveWonDisplay').innerText = `₹${d.incentiveWon || 0}`;
+                }
+            });
+        }
+
+        function toggleDriverOnlineStatus() {
+            let driverId = localStorage.getItem('inride_driver_id');
+            if(!driverId) return;
+            let btn = document.getElementById('driverOnlineToggleBtn');
+            if(btn.innerText.includes('ON')) {
+                btn.innerText = "Offline (OFF)";
+                btn.className = "bg-red-600 text-white px-2.5 py-1 rounded-lg text-[10px] font-black shadow";
+                db.ref(`drivers/${driverId}/online`).set(false);
+            } else {
+                btn.innerText = "Online (ON)";
+                btn.className = "bg-emerald-600 text-white px-2.5 py-1 rounded-lg text-[10px] font-black shadow";
+                db.ref(`drivers/${driverId}/online`).set(true);
+            }
+        }
+
+        function logoutDriver() {
+            localStorage.removeItem('inride_driver_id');
+            location.reload();
+        }
+
+        function sharePartnerReferral() {
+            let driverId = localStorage.getItem('inride_driver_id');
+            if(!driverId) return;
+            let phone = driverId.replace('DRV_', '');
+            let refCode = 'REF' + phone.slice(-4);
+            let text = `Join InRide as a Partner with Zero Commission! Use my Referral Code: ${refCode} and earn bonuses! Website: ${window.location.href}`;
+            window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+        }
+
+        function listenToActiveBookings() {
+            db.ref('activeBooking').on('value', (snap) => {
+                let booking = snap.val();
+                let incomingContainer = document.getElementById('driverIncomingRides');
+                let searchAnim = document.getElementById('driverSearchingAnimation');
+
+                if (!booking || booking.status === 'COMPLETED') {
+                    document.getElementById('customerLiveStatusBox').classList.add('hidden');
+                    if(incomingContainer) incomingContainer.innerHTML = '';
+                    if(searchAnim) searchAnim.classList.remove('hidden');
+                    return;
+                }
+
+                // Customer View Updates
+                if (booking.status === 'SEARCHING') {
+                    document.getElementById('customerLiveStatusBox').classList.remove('hidden');
+                    document.getElementById('customerStatusTitle').innerText = "Searching for Partner...";
+                    document.getElementById('customerStatusSpinner').classList.remove('hidden');
+                    document.getElementById('customerAssignedDriverDetails').classList.add('hidden');
+                } else if (booking.status === 'ACCEPTED') {
+                    document.getElementById('customerLiveStatusBox').classList.remove('hidden');
+                    document.getElementById('customerStatusTitle').innerText = "Partner Assigned & Arriving!";
+                    document.getElementById('customerStatusSpinner').classList.add('hidden');
+                    document.getElementById('customerAssignedDriverDetails').classList.remove('hidden');
+                    document.getElementById('cDriverName').innerText = `Partner: ${booking.driverName}`;
+                    document.getElementById('cDriverVehicle').innerText = `Vehicle: ${booking.driverVehicle}`;
+                    document.getElementById('cDriverCallBtn').href = `tel:${booking.driverPhone}`;
+                    document.getElementById('cRideOtpDisplay').innerText = booking.otp;
+                }
+
+                // Driver View Updates
+                let driverId = localStorage.getItem('inride_driver_id');
+                if (driverId && incomingContainer) {
+                    if (booking.status === 'SEARCHING') {
+                        searchAnim.classList.add('hidden');
+                        incomingContainer.innerHTML = `
+                            <div class="bg-amber-100 border-2 border-amber-500 p-3 rounded-2xl space-y-2 card-shadow text-slate-900">
+                                <div class="flex justify-between items-center border-b border-amber-300 pb-1">
+                                    <span class="bg-amber-500 text-slate-950 font-black px-2 py-0.5 rounded text-[9px] uppercase">${booking.type} • ${booking.rideName || 'Store Order'}</span>
+                                    <span class="font-black text-emerald-700 text-sm">Fare: ₹${booking.fare}</span>
+                                </div>
+                                <p class="font-bold text-[11px]">Customer: ${booking.customerName} (${booking.customerPhone})</p>
+                                <p class="text-[10px] text-slate-700 font-semibold">${booking.address ? 'Delivery Address: ' + booking.address : 'Distance: ' + booking.distance + ' km'}</p>
+                                <button onclick="acceptBookingByDriver()" class="w-full bg-emerald-600 text-white font-black py-2 rounded-xl text-xs shadow">ACCEPT BOOKING</button>
+                            </div>
+                        `;
+                    } else if (booking.status === 'ACCEPTED' && booking.driverId === driverId) {
+                        searchAnim.classList.add('hidden');
+                        incomingContainer.innerHTML = `
+                            <div class="bg-emerald-100 border-2 border-emerald-500 p-3 rounded-2xl space-y-2 card-shadow text-slate-900">
+                                <h4 class="font-black text-xs text-emerald-800"><i class="fa-solid fa-location-dot mr-1"></i> Active Order In-Progress</h4>
+                                <p class="font-bold text-[11px]">Customer: ${booking.customerName}</p>
+                                <a href="tel:${booking.customerPhone}" class="inline-block bg-blue-600 text-white px-3 py-1 rounded-lg font-bold text-[10px] mb-1">Call Customer (${booking.customerPhone})</a>
+                                <div class="bg-white p-2 rounded-xl border border-emerald-300 space-y-1">
+                                    <label class="text-[10px] font-bold text-slate-600">Enter OTP from Customer to Start/Finish:</label>
+                                    <input type="number" id="driverEnteredOtp" placeholder="Enter OTP" class="w-full bg-amber-50 border border-amber-300 p-1.5 rounded-lg text-xs font-black">
+                                </div>
+                                <button onclick="completeRideWithOtp('${booking.otp}')" class="w-full bg-emerald-600 text-white font-black py-2 rounded-xl text-xs shadow">VERIFY OTP & COMPLETE ORDER</button>
+                            </div>
+                        `;
+                    }
+                }
+            });
+        }
+
+        function acceptBookingByDriver() {
+            let driverId = localStorage.getItem('inride_driver_id');
+            if(!driverId) return;
+
+            db.ref(`drivers/${driverId}`).once('value', (snap) => {
+                let d = snap.val();
+                if(!d) return;
+
+                db.ref('activeBooking').update({
+                    status: 'ACCEPTED',
+                    driverId: driverId,
+                    driverName: d.name,
+                    driverPhone: d.phone,
+                    driverVehicle: d.vehicleNo
+                });
+                speakVoice("Booking accepted! Contact customer and ask for start OTP.");
+            });
+        }
+
+        function completeRideWithOtp(correctOtp) {
+            let inputOtp = document.getElementById('driverEnteredOtp').value.trim();
+            if(inputOtp !== correctOtp) {
+                alert("Incorrect OTP! Please check with customer.");
+                return;
+            }
+
+            let driverId = localStorage.getItem('inride_driver_id');
+            db.ref('activeBooking').once('value', (snap) => {
+                let b = snap.val();
+                if(!b) return;
+
+                let fare = b.fare || 0;
+                let commissionFee = Math.round(fare * 0.05); // 5% platform fee added to wallet due
+
+                db.ref(`drivers/${driverId}`).once('value', (dSnap) => {
+                    let d = dSnap.val() || {};
+                    let newDue = (d.walletDue || 0) + commissionFee;
+                    let newOrders = (d.ordersDone || 0) + 1;
+                    let newEarnings = (d.earnings12h || 0) + fare;
+                    let newIncentive = d.incentiveWon || 0;
+
+                    // Check daily target bonus
+                    if(newOrders === globalIncentiveSettings.targetCount) {
+                        newIncentive += globalIncentiveSettings.incentiveBonus;
+                        alert(`🎉 Congratulations! Target completed! You won ₹${globalIncentiveSettings.incentiveBonus} Incentive Bonus!`);
+                    }
+
+                    db.ref(`drivers/${driverId}`).update({
+                        walletDue: newDue,
+                        ordersDone: newOrders,
+                        earnings12h: newEarnings,
+                        incentiveWon: newIncentive
+                    });
+
+                    db.ref('activeBooking').remove();
+                    document.getElementById('successFareDisplay').innerText = `₹${fare}`;
+                    document.getElementById('successModal').classList.remove('hidden');
+                    speakVoice("Order completed successfully!");
+                });
+            });
+        }
+
+        function closeSuccessModal() {
+            document.getElementById('successModal').classList.add('hidden');
+        }
+
+        // --- Admin Panel Functions ---
+        function handleLogoClick() {
+            logoClickCount++;
+            if(logoClickCount >= 5) {
+                logoClickCount = 0;
+                document.getElementById('adminPanelModal').classList.remove('hidden');
+            }
+        }
+
+        function closeAdmin() {
+            document.getElementById('adminPanelModal').classList.add('hidden');
+        }
+
+        function verifyAdmin() {
+            let pass = document.getElementById('adminPassInput').value.trim();
+            if(pass === "37865") {
+                document.getElementById('adminLoginSection').classList.add('hidden');
+                document.getElementById('adminDashboardSection').classList.remove('hidden');
+                loadAdminData();
+            } else {
+                alert("Incorrect Admin Password!");
+            }
+        }
+
+        function loadAdminData() {
+            db.ref('drivers').on('value', (snap) => {
+                let drivers = snap.val() ? Object.values(snap.val()) : [];
+                let pendingContainer = document.getElementById('adminDriverApprovalList');
+                let approvedContainer = document.getElementById('adminApprovedDriversList');
+
+                let pending = drivers.filter(d => d.status === 'PENDING');
+                let approved = drivers.filter(d => d.status === 'APPROVED');
+
+                pendingContainer.innerHTML = pending.length === 0 
+                    ? `<p class="text-slate-500 text-[10px]">No pending driver requests.</p>`
+                    : pending.map(d => `
+                        <div class="bg-white p-2 rounded-xl border border-amber-300 flex justify-between items-center text-xs">
+                            <div>
+                                <p class="font-bold">${d.name} (${d.phone})</p>
+                                <p class="text-[9px] text-slate-500">${d.vehicleNo} • RefBy: ${d.referredBy || 'None'}</p>
+                            </div>
+                            <button onclick="approveDriverAdmin('${d.id}')" class="bg-emerald-600 text-white px-2.5 py-1 rounded-lg text-[10px] font-black shadow">Approve</button>
+                        </div>
+                    `).join('');
+
+                approvedContainer.innerHTML = approved.length === 0
+                    ? `<p class="text-slate-500 text-[10px]">No approved partners yet.</p>`
+                    : approved.map(d => `
+                        <div class="bg-white p-2 rounded-xl border border-amber-300 flex justify-between items-center text-xs">
+                            <div>
+                                <p class="font-bold text-slate-900">${d.name} (${d.phone})</p>
+                                <p class="text-[9px] text-slate-600">Due: ₹${d.walletDue} | Orders: ${d.ordersDone || 0} | Earn: ₹${d.earnings12h || 0}</p>
+                            </div>
+                            <button onclick="resetDriverWalletAdmin('${d.id}')" class="bg-blue-600 text-white px-2 py-0.5 rounded text-[9px] font-bold">Reset Due</button>
+                        </div>
+                    `).join('');
+            });
+
+            db.ref('activeBooking').on('value', (snap) => {
+                let b = snap.val();
+                let activeList = document.getElementById('adminActiveBookingList');
+                if(!b) {
+                    activeList.innerHTML = `<p class="text-slate-500 text-[10px]">No active bookings/orders.</p>`;
+                } else {
+                    activeList.innerHTML = `
+                        <div class="bg-white p-2.5 rounded-xl border border-amber-300 space-y-1 text-xs">
+                            <p class="font-bold text-amber-800">${b.type} • Fare: ₹${b.fare} • Status: ${b.status}</p>
+                            <p class="text-[10px]">Customer: ${b.customerName} (${b.customerPhone})</p>
+                            <button onclick="cancelBookingAdmin()" class="bg-red-600 text-white px-2 py-1 rounded text-[9px] font-bold">Cancel Order</button>
+                        </div>
+                    `;
+                }
+            });
+        }
+
+        function approveDriverAdmin(driverId) {
+            db.ref(`drivers/${driverId}`).update({ status: 'APPROVED' });
+            alert("Partner approved successfully!");
+        }
+
+        function resetDriverWalletAdmin(driverId) {
+            db.ref(`drivers/${driverId}`).update({ walletDue: 0 });
+            alert("Partner wallet due cleared!");
+        }
+
+        function cancelBookingAdmin() {
+            db.ref('activeBooking').remove();
+            alert("Active booking cancelled by admin!");
+        }
+
+        // --- Share & QR Modal Functions ---
+        function openShareModal() {
+            let appUrl = window.location.href;
+            let qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(appUrl)}`;
+            document.getElementById('qrCodeImg').src = qrUrl;
+            document.getElementById('whatsappShareBtn').href = `https://wa.me/?text=${encodeURIComponent('Book rides & order groceries zero commission on InRide App: ' + appUrl)}`;
+            document.getElementById('shareAppModal').classList.remove('hidden');
+        }
+
+        function closeShareModal() {
+            document.getElementById('shareAppModal').classList.add('hidden');
+        }
+
+        function copyAppShareLink() {
+            navigator.clipboard.writeText(window.location.href);
+            alert("App URL link copied to clipboard!");
+        }
+
+        function promptInstallApp() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+            } else {
+                alert("To install, tap your browser menu (⋮) and select 'Add to Home Screen' or 'Install App'.");
+            }
+        }
+
+        // --- Audio Explanation Functions ---
+        function speakVoice(text) {
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.rate = 1.0;
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        function speakWelcomeVoice() {
+            speakVoice("Welcome to InRide Public Service Agency. Pan India Rides and E-Commerce Delivery.");
+        }
+
+        function playFareAudioExplanation() {
+            speakVoice("InRide fare includes zero extra platform commission. Admin incentives and discounts are applied automatically.");
+        }
+
+        function playDriverWalletAudioExplanation() {
+            speakVoice("Your driver wallet due limit of 100 rupees has exceeded. Clear your payment via WhatsApp scanner to resume accepting rides.");
+        }
+
+        // --- Banner Slider & Theme Colors ---
+        function initBannerSlider() {
+            let container = document.getElementById('sliderBannerContainer');
+            let idx = 0;
+            setInterval(() => {
+                idx = (idx === 0) ? 1 : 0;
+                if(container) container.style.transform = `translateX(-${idx * 100}%)`;
+            }, 5000);
+        }
+
+        function initDynamicColorChanger() {
+            let colors = ['#0f172a', '#1e1b4b', '#064e3b', '#450a0a'];
+            let cIdx = 0;
+            setInterval(() => {
+                cIdx = (cIdx + 1) % colors.length;
+                document.body.style.backgroundColor = colors[cIdx];
+            }, 12000);
+        }
+
+        // --- Mini Snake Game for Partners ---
+        let snakeCanvas, snakeCtx;
+        let snake = [{x: 140, y: 60}];
+        let snakeFood = {x: 50, y: 50};
+        let snakeDx = 10, snakeDy = 0;
+        let snakeScore = 0;
+        let snakeInterval = null;
+
+        function startSnakeGame() {
+            document.getElementById('snakeOverlay').classList.add('hidden');
+            snakeCanvas = document.getElementById('snakeCanvas');
+            snakeCtx = snakeCanvas.getContext('2d');
+            snake = [{x: 140, y: 60}];
+            snakeDx = 10; snakeDy = 0;
+            snakeScore = 0;
+            document.getElementById('snakeScore').innerText = snakeScore;
+            spawnSnakeFood();
+            if(snakeInterval) clearInterval(snakeInterval);
+            snakeInterval = setInterval(gameLoopSnake, 120);
+        }
+
+        function spawnSnakeFood() {
+            snakeFood.x = Math.floor(Math.random() * 26) * 10;
+            snakeFood.y = Math.floor(Math.random() * 12) * 10;
+        }
+
+        function gameLoopSnake() {
+            let head = {x: snake[0].x + snakeDx, y: snake[0].y + snakeDy};
+
+            if(head.x < 0 || head.x >= 280 || head.y < 0 || head.y >= 130) {
+                clearInterval(snakeInterval);
+                alert(`Game Over! Final Score: ${snakeScore}`);
+                document.getElementById('snakeOverlay').classList.remove('hidden');
+                return;
+            }
+
+            snake.unshift(head);
+
+            if(head.x === snakeFood.x && head.y === snakeFood.y) {
+                snakeScore += 10;
+                document.getElementById('snakeScore').innerText = snakeScore;
+                spawnSnakeFood();
+                if(snakeScore >= 150) {
+                    clearInterval(snakeInterval);
+                    alert("🎉 Winner! Target score 150 reached!");
+                    document.getElementById('snakeOverlay').classList.remove('hidden');
+                }
+            } else {
+                snake.pop();
+            }
+
+            snakeCtx.fillStyle = "black";
+            snakeCtx.fillRect(0, 0, 280, 130);
+
+            snakeCtx.fillStyle = "#f59e0b";
+            snake.forEach(part => snakeCtx.fillRect(part.x, part.y, 9, 9));
+
+            snakeCtx.fillStyle = "#10b981";
+            snakeCtx.fillRect(snakeFood.x, snakeFood.y, 9, 9);
+        }
+
+        function changeSnakeDir(dir) {
+            if(dir === 'UP' && snakeDy === 0) { snakeDx = 0; snakeDy = -10; }
+            if(dir === 'DOWN' && snakeDy === 0) { snakeDx = 0; snakeDy = 10; }
+            if(dir === 'LEFT' && snakeDx === 0) { snakeDx = -10; snakeDy = 0; }
+            if(dir === 'RIGHT' && snakeDx === 0) { snakeDx = 10; snakeDy = 0; }
+        }
+    </script>
+</body>
+</html>
